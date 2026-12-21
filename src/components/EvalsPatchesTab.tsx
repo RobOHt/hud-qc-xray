@@ -227,7 +227,8 @@ export function EvalsPatchesTab({ suite, onRerunEvals, runCount }: EvalsPatchesT
         <div className="panel-head">
           <h2 className="panel-title">
             <GitCompare size={16} />
-            Live-Verified `hud==0.6.26` Patch Bundle ({HUD_PATCHES.length} patches)
+            Live-Verified <code className="mono">hud==0.6.26</code> Patch Bundle ({HUD_PATCHES.length}{' '}
+            patches)
           </h2>
           <button
             type="button"
@@ -299,7 +300,7 @@ export function EvalsPatchesTab({ suite, onRerunEvals, runCount }: EvalsPatchesT
                 {/* Live Terminal Verification */}
                 <div style={{ marginBottom: 12 }}>
                   <div className="field-label" style={{ marginBottom: 5 }}>
-                    Live Verification Command (`hud==0.6.26`)
+                    Live Verification Command (hud==0.6.26)
                   </div>
                   <pre className="code-block" style={{ padding: '7px 10px', marginBottom: 8 }}>
                     $ {patch.liveCommand}

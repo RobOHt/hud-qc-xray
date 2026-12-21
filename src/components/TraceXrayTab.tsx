@@ -152,7 +152,7 @@ export function TraceXrayTab() {
         <div className="panel-head">
           <h2 className="panel-title">
             <FileJson size={16} />
-            Local Trace JSONL Inspector (`~/.hud/traces/*.jsonl`)
+            Local Trace JSONL Inspector (<code className="mono">~/.hud/traces/*.jsonl</code>)
           </h2>
           <div className="btn-row">
             {TRACE_PRESETS.map((preset) => (
@@ -202,7 +202,8 @@ export function TraceXrayTab() {
               }}
             >
               <label className="field-label" htmlFor="hud-trace-jsonl-input">
-                Raw HUD v0.6 OTel JSONL spans (editable — paste directly from `~/.hud/traces/`)
+                Raw HUD v0.6 OTel JSONL spans (editable — paste directly from{' '}
+                <code className="mono">~/.hud/traces/</code>)
               </label>
               <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
                 {traces.length} trace{traces.length === 1 ? '' : 's'} ·{' '}
@@ -248,7 +249,7 @@ export function TraceXrayTab() {
         </div>
 
         <div className={`stat-card ${report.failedMidRunCount > 0 ? 'err' : 'ok'}`}>
-          <div className="stat-label">Reported `job.errors` vs Mid-Run Crashes</div>
+          <div className="stat-label">Reported job.errors vs Mid-Run Crashes</div>
           <div className="stat-val">
             {report.reportedJobErrorsCount}{' '}
             <span style={{ fontSize: 14, color: 'var(--ink-muted)', fontWeight: 500 }}>vs</span>{' '}
@@ -647,7 +648,7 @@ export function TraceXrayTab() {
                         marginBottom: 5,
                       }}
                     >
-                      <span style={{ fontWeight: 600 }}>QA Read Cap (`rua#89`)</span>
+                      <span style={{ fontWeight: 600 }}>QA Read Cap (rua#89)</span>
                       <span className="mono">
                         {formatBytes(activeTrace.totalBytes)} /{' '}
                         {formatBytes(HUD_PLATFORM_LIMITS.qaReadCapBytes)}
@@ -779,7 +780,8 @@ export function TraceXrayTab() {
 
                 {/* OTel Span Waterfall */}
                 <div className="field-label" style={{ marginBottom: 8 }}>
-                  OTel Span Waterfall (`hud.trace.v1` / `hud.step.v1`)
+                  OTel Span Waterfall (<code className="mono">hud.trace.v1</code> /{' '}
+                  <code className="mono">hud.step.v1</code>)
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {activeTrace.spans.map((span: HudSpan) => {

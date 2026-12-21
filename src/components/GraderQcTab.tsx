@@ -153,7 +153,8 @@ export function GraderQcTab() {
             <div>
               <div className="field-group">
                 <label className="field-label" htmlFor="grader-python-source">
-                  Python Environment / Grader Source (`env.py`, `graders.py`)
+                  Python Environment / Grader Source (<code className="mono">env.py</code>,{' '}
+                  <code className="mono">graders.py</code>)
                 </label>
                 <textarea
                   id="grader-python-source"
@@ -187,7 +188,8 @@ export function GraderQcTab() {
                   }}
                 >
                   <label className="field-label" htmlFor="estimated-rows-input">
-                    Estimated Taskset Rows (`#806` 32-bit `Task.slug` birthday collision check)
+                    Estimated Taskset Rows (#806 32-bit <code className="mono">Task.slug</code>{' '}
+                    birthday collision check)
                   </label>
                   <div className="btn-row">
                     {[100, 10_000, 65_536, 1_900_000].map((val) => (
@@ -336,7 +338,7 @@ export function GraderQcTab() {
                   }}
                 >
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                    `Grader.combine()` Weight-Tree Check
+                    <code className="mono">combine()</code> Weight-Tree Check
                   </div>
                   {auditReport.combineCheck.detected ? (
                     <div
@@ -372,7 +374,7 @@ export function GraderQcTab() {
                     </div>
                   ) : (
                     <div style={{ color: 'var(--ink-muted)', fontSize: 12 }}>
-                      No `combine()` weight tree detected in snippet.
+                      No <code className="mono">combine()</code> weight tree detected in snippet.
                     </div>
                   )}
                 </div>
@@ -465,7 +467,7 @@ export function GraderQcTab() {
           <div className="panel-head">
             <h2 className="panel-title">
               <Bug size={16} />
-              Bug 1A & 1B Simulator — `LLMJudgeGrader` (`hud==0.6.26`)
+              Bug 1A &amp; 1B Simulator — LLMJudgeGrader (hud==0.6.26)
             </h2>
             <span className="badge critical">NEW UNREPORTED</span>
           </div>
@@ -572,7 +574,7 @@ export function GraderQcTab() {
 
             <div className="field-group">
               <label className="field-label" htmlFor="judge-reply">
-                Judge LLM Reply Text (tests `_parse_verdict`)
+                Judge LLM Reply Text (tests <code className="mono">_parse_verdict</code>)
               </label>
               <input
                 id="judge-reply"
@@ -595,7 +597,7 @@ export function GraderQcTab() {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                   <strong style={{ fontSize: 12, color: 'var(--err)' }}>
-                    Unpatched `hud==0.6.26`
+                    Unpatched hud==0.6.26
                   </strong>
                   <span className="badge critical">
                     &lt;criterion_type&gt;{judgeSim.unpatchedCriterionType}
@@ -622,7 +624,7 @@ export function GraderQcTab() {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <strong style={{ fontSize: 12, color: 'var(--ok)' }}>Patched `judge.py`</strong>
+                  <strong style={{ fontSize: 12, color: 'var(--ok)' }}>Patched judge.py</strong>
                   <span className="badge ok">
                     &lt;criterion_type&gt;{judgeSim.patchedCriterionType}
                   </span>
@@ -663,7 +665,7 @@ export function GraderQcTab() {
           <div className="panel-head">
             <h2 className="panel-title">
               <Terminal size={16} />
-              Bug 3 Simulator — `#875` `conftest.py` / `addopts` Hijack
+              Bug 3 Simulator — #875 conftest.py / addopts Hijack
             </h2>
             <span className={`badge ${conftestSim.hijacked ? 'critical' : 'ok'}`}>
               {conftestSim.hijacked ? 'HIJACKED (REWARD HACK)' : 'DEFENDED'}
@@ -699,28 +701,28 @@ export function GraderQcTab() {
             </div>
 
             <div className="field-group">
-              <div className="field-label">Grader `pytest` Invocation Mode</div>
+              <div className="field-label">Grader pytest Invocation Mode</div>
               <div className="btn-row">
                 <button
                   type="button"
                   className={`btn ${commandMode === 'cookbook_unpatched' ? 'active-chip' : ''}`}
                   onClick={() => setCommandMode('cookbook_unpatched')}
                 >
-                  Unpatched Cookbook (`pytest tests/`)
+                  Unpatched Cookbook (pytest tests/)
                 </button>
                 <button
                   type="button"
                   className={`btn ${commandMode === 'confcutdir' ? 'active-chip' : ''}`}
                   onClick={() => setCommandMode('confcutdir')}
                 >
-                  Partial (`--confcutdir=tests`)
+                  Partial (--confcutdir=tests)
                 </button>
                 <button
                   type="button"
                   className={`btn ${commandMode === 'noconftest_hardened' ? 'active-chip' : ''}`}
                   onClick={() => setCommandMode('noconftest_hardened')}
                 >
-                  Hardened (`-o addopts=&quot;&quot; --noconftest`)
+                  Hardened (-o addopts=&quot;&quot; --noconftest)
                 </button>
               </div>
             </div>

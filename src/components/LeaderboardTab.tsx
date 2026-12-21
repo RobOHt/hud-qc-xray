@@ -217,8 +217,9 @@ export function LeaderboardTab() {
                     <td className="mono">{row.avgSteps !== null ? row.avgSteps.toFixed(1) : '—'}</td>
                     <td style={{ minWidth: 130 }}>
                       <div className="mono" style={{ fontSize: 11.5, marginBottom: 4 }}>
-                        {row.runs} runs ({(Math.min(coverage, 1) * 100).toFixed(0)}% of{' '}
-                        {row.totalTasks})
+                        {row.runs >= row.totalTasks
+                          ? `${row.runs} runs (${(row.runs / row.totalTasks).toFixed(1)}x / ${row.totalTasks})`
+                          : `${row.runs} runs (${(coverage * 100).toFixed(0)}% of ${row.totalTasks})`}
                       </div>
                       <div className="bar-track">
                         <div
@@ -290,7 +291,7 @@ export function LeaderboardTab() {
         <div className="panel-head">
           <h2 className="panel-title">
             <Sliders size={16} />
-            Adaptive Retry Bias Simulator — Why Unbalanced `Best@k` Inverts & How to Fix It
+            Adaptive Retry Bias Simulator — Why Unbalanced Best@k Inverts &amp; How to Fix It
           </h2>
           <span className={`badge ${sim.inversionDetected ? 'critical' : 'ok'}`}>
             {sim.inversionDetected
@@ -552,12 +553,12 @@ export function LeaderboardTab() {
               }}
             >
               <div className="field-label" style={{ marginBottom: 8 }}>
-                Exact Hypergeometric `unbiasedPassAtK(n, c, k)` Calculator
+                Exact Hypergeometric <code className="mono">unbiasedPassAtK(n, c, k)</code> Calculator
               </div>
               <div className="grid-3" style={{ gap: 8, marginBottom: 10 }}>
                 <div className="field-group" style={{ marginBottom: 0 }}>
                   <label className="field-label" htmlFor="calc-n">
-                    Rollouts `n`
+                    Rollouts (n)
                   </label>
                   <input
                     id="calc-n"
@@ -571,7 +572,7 @@ export function LeaderboardTab() {
                 </div>
                 <div className="field-group" style={{ marginBottom: 0 }}>
                   <label className="field-label" htmlFor="calc-c">
-                    Passes `c`
+                    Passes (c)
                   </label>
                   <input
                     id="calc-c"
@@ -585,7 +586,7 @@ export function LeaderboardTab() {
                 </div>
                 <div className="field-group" style={{ marginBottom: 0 }}>
                   <label className="field-label" htmlFor="calc-k">
-                    Target `k`
+                    Target (k)
                   </label>
                   <input
                     id="calc-k"

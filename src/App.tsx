@@ -40,11 +40,22 @@ export function App() {
                 <span className="brand-badge">hud==0.6.26</span>
               </h1>
               <p className="brand-sub">
-                Zero-LLM preflight QC, local `~/.hud/traces/*.jsonl` GRPO signal X-ray, live
-                SheetBench-50 monotonicity auditor &amp; verified SDK patch workbench
+                Zero-LLM preflight QC, local <code className="mono">~/.hud/traces/*.jsonl</code>{' '}
+                GRPO signal X-ray, live SheetBench-50 monotonicity auditor &amp; verified SDK patch
+                workbench
               </p>
             </div>
             <div className="brand-links">
+              <a
+                className="pill-link"
+                href="https://github.com/RobOHt/hud-qc-xray"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Code2 size={13} />
+                RobOHt/hud-qc-xray
+                <ExternalLink size={11} />
+              </a>
               <a
                 className="pill-link"
                 href="https://github.com/hud-evals/hud-python"
@@ -123,14 +134,16 @@ export function App() {
             <div className="stat-label">Issue #836 Hidden Crashes</div>
             <div className="stat-val">job.errors = 0</div>
             <div className="stat-meta">
-              Mid-run crashes keep `grade.is_error=False`, injecting 0.0 into GRPO &amp; job.reward
+              Mid-run crashes keep <code className="mono">grade.is_error=False</code>, mixing infra
+              failures into GRPO &amp; job.reward
             </div>
           </div>
           <div className="stat-card warn">
             <div className="stat-label">Issue #875 Anti-Cheat Gap</div>
-            <div className="stat-val">0.0 &rarr; 1.0 Hack</div>
+            <div className="stat-val">0.5 &rarr; 1.0 Hack</div>
             <div className="stat-meta">
-              Writable `conftest.py` / `pyproject.toml addopts` hijacks pytest to fake 100% pass
+              Writable <code className="mono">conftest.py</code> /{' '}
+              <code className="mono">pyproject.toml addopts</code> hijacks pytest to fake 100% pass
             </div>
           </div>
           <div className="stat-card err">
