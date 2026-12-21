@@ -1,0 +1,271 @@
+--- a/hud/graders/base.py
++++ b/hud/graders/base.py
+@@ -193,14 +193,23 @@
+ 
+     Subclasses implement ``compute_score`` (async). ``grade`` runs it, applies the caller's
+     ``weight`` and optional ``name``, and records the call's parameters in ``info``.
++    Weight-sensitive subclasses (such as ``LLMJudgeGrader`` for negative-weight penalties)
++    may override ``_prepare_grade_kwargs`` or ``grade`` to propagate weight semantics into
++    ``compute_score``.
+     """
+ 
+     name: str = "BaseGrader"
++
++    @classmethod
++    def _prepare_grade_kwargs(cls, weight: float, kwargs: dict[str, Any]) -> dict[str, Any]:
++        """Hook allowing subclasses to derive ``compute_score`` kwargs from ``weight``."""
++        return kwargs
+ 
+     @classmethod
+     async def grade(cls, weight: float, name: str | None = None, **kwargs: Any) -> SubScore:
+         """Run the grader and package the result as a ``SubScore``."""
+-        score = await cls.compute_score(**kwargs)
++        effective_kwargs = cls._prepare_grade_kwargs(weight, kwargs)
++        score = await cls.compute_score(**effective_kwargs)
+         if not isinstance(score, SubScore):
+             value, info = score if isinstance(score, tuple) else (score, None)
+             score = SubScore(name=cls.name, value=float(value), info=info)
+@@ -208,7 +217,7 @@
+             update={
+                 "name": name or cls.name,
+                 "weight": weight,
+-                "info": {**(score.info or {}), "_parameters": json_safe_dict(kwargs)},
++                "info": {**(score.info or {}), "_parameters": json_safe_dict(effective_kwargs)},
+             }
+         )
+ 
+--- a/hud/graders/judge.py
++++ b/hud/graders/judge.py
+@@ -7,7 +7,7 @@
+ import logging
+ import re
+ from dataclasses import dataclass
+-from typing import TYPE_CHECKING, Any, cast
++from typing import TYPE_CHECKING, Any, Literal, cast
+ 
+ from hud.utils.deprecation import warn_deprecated
+ from hud.utils.gateway import build_gateway_client
+@@ -21,6 +21,19 @@
+ 
+ # A whole uppercase MET; an UN or NOT prefix ("not" in any case) makes it UNMET.
+ _VERDICT = re.compile(r"\b(UN[_-]?|(?i:not)[\s_-]+)?MET\b")
++# Explicit labeled verdict like "Verdict: MET (not UNMET)" or "criterion_status: UNMET".
++_LABELED_VERDICT = re.compile(
++    r"(?i:\b(?:criterion_status|status|verdict)\b)"
++    r"""\s*[*`"']*\s*[:=]\s*[*`"']*(?P<neg>UN[_-]?|(?i:not)[\s_-]+)?MET\b"""
++)
++# Parenthetical or contrastive disclaimers like "(not UNMET)" or "definitely not UNMET".
++_CONTRASTIVE_VERDICT = re.compile(
++    r"(?:\(\s*)?"
++    r"(?i:\b(?:(?:definitely|clearly|certainly)\s+)?"
++    r"(?:not|rather\s+than|instead\s+of|as\s+opposed\s+to)\b[\s_-]+)"
++    r"(?:UN[_-]?MET)\b"
++    r"(?:\s*\))?"
++)
+ 
+ _SYSTEM_PROMPT = """You evaluate a response against a single criterion and decide \
+ whether the thing the criterion describes is present in the response.
+@@ -61,18 +74,31 @@
+     name = "LLMJudgeGrader"
+ 
+     @classmethod
++    async def grade(cls, weight: float, name: str | None = None, **kwargs: Any) -> SubScore:
++        """Run the grader, forwarding ``criterion_type='negative'`` for negative-weight penalties."""
++        if weight < 0 and kwargs.get("criterion_type") is None:
++            kwargs = {**kwargs, "criterion_type": "negative"}
++        return await super().grade(weight, name=name, **kwargs)
++
++    @classmethod
+     async def compute_score(
+         cls,
+         answer: Any = "",
+         criteria: list[str | tuple[str, float]] | None = None,
+         question: str = "",
+         model: str = "claude-sonnet-5-5",
++        criterion_type: Literal["positive", "negative"] | None = None,
+         **unexpected: Any,
+     ) -> SubScore:
+         """Evaluate ``answer`` against ``criteria`` via parallel LLM judgments."""
+         if unexpected:
+             raise TypeError(
+                 f"LLMJudgeGrader got unexpected arguments: {', '.join(sorted(unexpected))}"
++            )
++        if criterion_type is not None and criterion_type not in ("positive", "negative"):
++            raise ValueError(
++                "LLMJudgeGrader criterion_type must be 'positive', 'negative', or None; "
++                f"got {criterion_type!r}"
+             )
+         parsed = _parse_criteria(criteria)
+         if not parsed:
+@@ -94,7 +120,15 @@
+                 max_tokens=1024,
+                 messages=[
+                     {"role": "system", "content": _SYSTEM_PROMPT},
+-                    {"role": "user", "content": _user_prompt(criterion, answer_text, question)},
++                    {
++                        "role": "user",
++                        "content": _user_prompt(
++                            criterion,
++                            answer_text,
++                            question,
++                            criterion_type=criterion_type,
++                        ),
++                    },
+                 ],
+             )
+             met, reason = _parse_verdict(response.choices[0].message.content or "")
+@@ -106,11 +140,14 @@
+             )
+ 
+         verdicts = list(await asyncio.gather(*(_judge(c) for c in parsed)))
++        info: dict[str, Any] = {"model": model}
++        if criterion_type is not None:
++            info["criterion_type"] = criterion_type
+         return SubScore(
+             name=cls.name,
+             value=_rubric_value(verdicts),
+             children=verdicts,
+-            info={"model": model},
++            info=info,
+         )
+ 
+ 
+@@ -125,11 +162,21 @@
+     return parsed
+ 
+ 
+-def _user_prompt(criterion: _Criterion, answer: str, question: str) -> str:
+-    criterion_type = "negative" if criterion.weight < 0 else "positive"
++def _user_prompt(
++    criterion: _Criterion,
++    answer: str,
++    question: str,
++    *,
++    criterion_type: Literal["positive", "negative"] | None = None,
++) -> str:
++    resolved_type = (
++        criterion_type
++        if criterion_type is not None
++        else ("negative" if criterion.weight < 0 else "positive")
++    )
+     query = f"<query>\n{question}\n</query>\n\n" if question else ""
+     return (
+-        f"<criterion_type>\n{criterion_type}\n</criterion_type>\n\n"
++        f"<criterion_type>\n{resolved_type}\n</criterion_type>\n\n"
+         f"<criterion>\n{criterion.requirement}\n</criterion>\n\n"
+         f"{query}"
+         f"<response>\n{answer}\n</response>"
+@@ -152,7 +199,13 @@
+                     f"LLMJudgeGrader: judge reply has no MET/UNMET criterion_status: {text[:200]!r}"
+                 )
+             return status == "MET", str(data.get("explanation", ""))
+-    negations = _VERDICT.findall(text)
++    labeled = _LABELED_VERDICT.search(text)
++    if labeled is not None:
++        return labeled.group("neg") is None, text[:200]
++    cleaned = _CONTRASTIVE_VERDICT.sub("", text)
++    negations = _VERDICT.findall(cleaned)
++    if not negations:
++        negations = _VERDICT.findall(text)
+     if not negations:
+         raise ValueError(f"LLMJudgeGrader: judge reply has no MET/UNMET verdict: {text[:200]!r}")
+     return not any(negations), text[:200]
+--- a/hud/eval/job.py
++++ b/hud/eval/job.py
+@@ -65,6 +65,24 @@
+     def errors(self) -> list[Trace]:
+         """Traces whose grade is an error, which ``reward`` excludes."""
+         return [trace for trace in self.traces if trace.grade.is_error]
++
++    @property
++    def failed_mid_run(self) -> list[Trace]:
++        """Traces whose agent loop errored mid-run yet still produced a non-error grade."""
++        return [trace for trace in self.traces if trace.is_error and not trace.grade.is_error]
++
++    @property
++    def completed(self) -> list[Trace]:
++        """Traces that completed without a trace error or grade error."""
++        return [trace for trace in self.traces if not trace.is_error and not trace.grade.is_error]
++
++    @property
++    def clean_reward(self) -> float | None:
++        """Mean reward over ``completed`` traces, excluding mid-run crashes (``None`` if none)."""
++        completed = self.completed
++        if not completed:
++            return None
++        return sum(trace.reward for trace in completed) / len(completed)
+ 
+     @property
+     def results(self) -> dict[str, list[Trace]]:
+--- a/docs/v6/cookbooks/coding-agent.mdx
++++ b/docs/v6/cookbooks/coding-agent.mdx
+@@ -162,8 +162,8 @@
+ from env import coding_task
+ 
+ _fix_parser = coding_task(
+     description="Fix the parser without breaking existing inputs.",
+-    test_command="python -m pytest -q test_parser.py --junitxml={junit_path}",
++    test_command="python -m pytest -q -o addopts= --noconftest test_parser.py --junitxml={junit_path}",
+     test_patch="""diff --git a/test_parser.py b/test_parser.py
+ --- a/test_parser.py
+ +++ b/test_parser.py
+--- a/hud/graders/bash.py
++++ b/hud/graders/bash.py
+@@ -4,6 +4,8 @@
+ 
+ import asyncio
+ import logging
++import os
++import shutil
+ from typing import Any
+ 
+ from hud.utils.process import create_process_group_exec
+@@ -11,6 +13,19 @@
+ from .base import Grader, SubScore
+ 
+ logger = logging.getLogger(__name__)
++
++
++def _resolve_bash() -> str:
++    """Resolve a usable ``bash`` executable instead of hardcoding ``/bin/bash``."""
++    bash = shutil.which("bash")
++    if bash is not None:
++        return bash
++    if os.path.exists("/bin/bash"):
++        return "/bin/bash"
++    raise RuntimeError(
++        "BashGrader could not locate `bash` on PATH or at `/bin/bash`. "
++        "Install Git Bash/WSL on Windows or run inside a POSIX environment."
++    )
+ 
+ 
+ class BashGrader(Grader):
+@@ -35,14 +50,20 @@
+             raise ValueError("BashGrader requires command")
+         timeout = cls.default_timeout if timeout_seconds is None else timeout_seconds
+         logger.info("Running grader command: %s (cwd=%s, timeout=%ss)", command, cwd, timeout)
+-        process = await create_process_group_exec(
+-            "/bin/bash",
+-            "-lc",
+-            command,
+-            cwd=cwd,
+-            stdout=asyncio.subprocess.PIPE,
+-            stderr=asyncio.subprocess.PIPE,
+-        )
++        bash = _resolve_bash()
++        try:
++            process = await create_process_group_exec(
++                bash,
++                "-lc",
++                command,
++                cwd=cwd,
++                stdout=asyncio.subprocess.PIPE,
++                stderr=asyncio.subprocess.PIPE,
++            )
++        except FileNotFoundError as exc:
++            raise RuntimeError(
++                f"BashGrader failed to launch bash executable {bash!r}: {exc}"
++            ) from exc
+         result = await process.complete(max_wait=timeout)
+         stdout = result.stdout.decode(errors="replace")
+         stderr = result.stderr.decode(errors="replace")
